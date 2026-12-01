@@ -1,0 +1,266 @@
+// ============ 主题变量 ============
+:root {
+  color-scheme: light;
+
+  --paper: #e9e7dc;
+  --paper-raised: #f2f0e6;
+  --paper-sunk: #dedbd0;
+  --paper-article: #fbf9f2;
+  --ink: #38362f;
+  --ink-soft: #6b665a;
+  --ink-faint: #989183;
+  --line: #d5d1c3;
+  --accent: #5f7357;
+  --accent-strong: #475844;
+  --accent-wash: #dfe6d8;
+  --shadow-card: 0 1px 2px rgba(40, 38, 30, 0.04), 0 14px 34px rgba(40, 38, 30, 0.055);
+
+  --font-body:
+    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+  --font-display:
+    'Iowan Old Style', 'Palatino Linotype', 'Songti SC', 'Noto Serif CJK SC', Georgia, serif;
+
+  --van-primary-color: var(--accent);
+  --van-text-color: var(--ink);
+  --van-background-2: var(--paper-raised);
+  --van-border-color: var(--line);
+  --van-active-color: var(--paper-sunk);
+  // Vant plain 按钮默认白底，深色下会突兀
+  --van-button-plain-background: transparent;
+}
+
+// 浅色主题：白色
+:root[data-theme='light'] {
+  --paper: #f5f6f4;
+  --paper-raised: #fbfbfa;
+  --paper-sunk: #ececea;
+  --paper-article: #ffffff;
+  --ink: #303234;
+  --ink-soft: #666a66;
+  --ink-faint: #9aa09a;
+  --line: #dcdedc;
+  --accent: #4a7d55;
+  --accent-strong: #3a6244;
+  --accent-wash: #e2eee4;
+}
+
+// 深色主题
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --paper: #1b1d1a;
+  --paper-raised: #242722;
+  --paper-sunk: #2d3029;
+  --paper-article: #dedbd0;
+  --ink: #c9c8bd;
+  --ink-soft: #9a9a8d;
+  --ink-faint: #74766a;
+  --line: #35382f;
+  --accent: #8fa87c;
+  --accent-strong: #a9c095;
+  --accent-wash: #2b3527;
+  --shadow-card: 0 14px 34px rgba(0, 0, 0, 0.36);
+
+  --van-primary-color: var(--accent);
+  --van-text-color: var(--ink);
+  --van-background-2: var(--paper-raised);
+  --van-border-color: var(--line);
+  --van-active-color: var(--paper-sunk);
+}
+
+// ============ 基础 ============
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+  overflow-x: hidden;
+}
+
+body {
+  background-color: var(--paper);
+  transition:
+    background-color 260ms ease,
+    color 260ms ease;
+}
+
+// 各主题的页面底纹
+$theme-gradients: (
+  'paper': (
+    radial-gradient(circle at 10% 12%, rgba(95, 115, 87, 0.07), transparent 36%),
+    radial-gradient(circle at 92% 88%, rgba(140, 120, 90, 0.055), transparent 40%),
+  ),
+  'light': (
+    radial-gradient(circle at 10% 12%, rgba(74, 125, 85, 0.05), transparent 36%),
+    radial-gradient(circle at 92% 88%, rgba(120, 125, 118, 0.04), transparent 40%),
+  ),
+  'dark': (
+    radial-gradient(circle at 10% 12%, rgba(143, 168, 124, 0.06), transparent 36%),
+    radial-gradient(circle at 92% 88%, rgba(120, 110, 85, 0.05), transparent 40%),
+  ),
+);
+
+@each $name, $gradients in $theme-gradients {
+  :root[data-theme='#{$name}'] body {
+    background-image: $gradients;
+  }
+}
+
+// ============ 全局细滚动条 ============
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--line);
+
+  &:hover {
+    background: var(--ink-faint);
+  }
+}
+
+// ============ md-editor-v3 代码高亮 ============
+// 浅色来自 github.css，深色手动映射 github-dark 配色
+:root[data-theme='dark'] {
+  .hljs {
+    color: #c9d1d9;
+    background: transparent;
+  }
+
+  .hljs-doctag,
+  .hljs-keyword,
+  .hljs-meta .hljs-keyword,
+  .hljs-template-tag,
+  .hljs-template-variable,
+  .hljs-type,
+  .hljs-variable.language_ {
+    color: #ff7b72;
+  }
+
+  .hljs-title,
+  .hljs-title.class_,
+  .hljs-title.class_.inherited__,
+  .hljs-title.function_ {
+    color: #d2a8ff;
+  }
+
+  .hljs-attr,
+  .hljs-attribute,
+  .hljs-literal,
+  .hljs-meta,
+  .hljs-number,
+  .hljs-operator,
+  .hljs-variable,
+  .hljs-selector-attr,
+  .hljs-selector-class,
+  .hljs-selector-id {
+    color: #79c0ff;
+  }
+
+  .hljs-regexp,
+  .hljs-string,
+  .hljs-meta .hljs-string {
+    color: #a5d6ff;
+  }
+
+  .hljs-built_in,
+  .hljs-symbol {
+    color: #ffa657;
+  }
+
+  .hljs-comment,
+  .hljs-code,
+  .hljs-formula {
+    color: #8b949e;
+  }
+
+  .hljs-name,
+  .hljs-quote,
+  .hljs-selector-tag,
+  .hljs-selector-pseudo {
+    color: #7ee787;
+  }
+
+  .hljs-subst,
+  .hljs-emphasis,
+  .hljs-strong {
+    color: #c9d1d9;
+  }
+
+  .hljs-emphasis {
+    font-style: italic;
+  }
+
+  .hljs-strong {
+    font-weight: bold;
+  }
+
+  .hljs-section {
+    color: #1f6feb;
+    font-weight: bold;
+  }
+
+  .hljs-bullet {
+    color: #f2cc60;
+  }
+
+  .hljs-addition {
+    color: #aff5b4;
+    background-color: #033a16;
+  }
+
+  .hljs-deletion {
+    color: #ffdcd7;
+    background-color: #67060c;
+  }
+}
+
+// ============ 其他 ============
+button,
+input {
+  font: inherit;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.enter-a {
+  animation: rise-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.enter-b {
+  animation: rise-in 480ms 80ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.enter-c {
+  animation: rise-in 520ms 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enter-a,
+  .enter-b,
+  .enter-c {
+    animation: none;
+  }
+}

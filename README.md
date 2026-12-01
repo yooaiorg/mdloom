@@ -81,3 +81,9 @@ pnpm --filter @mdloom/web build   # 输出到 apps/web/dist
 
 - 写作、实时预览、公众号排版与复制 HTML 全部在前端完成
 - 发布到公众号草稿箱需要后端转发（AppSecret 保管、固定公网 IP 白名单、图片素材上传），后续在 `apps/server` 实现（暂不实现，仅预留位置）
+
+## License
+
+本项目基于 [MIT License](./LICENSE) 开源，主要依赖：
+
+- [Vue 3](https://github.com/vuejs/core) · [Vant](https://github.com/youzan/vant) · [md-editor-v3](https://github.com/imzbf/md-editor-v3) · [markdown-it](https://github.com/markdown-it/markdown-it) · [highlight.js](https://github.com/highlightjs/highlight.js)
