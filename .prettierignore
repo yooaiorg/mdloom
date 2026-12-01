@@ -1,0 +1,22 @@
+# Dependencies
+node_modules
+
+# Build output
+dist
+dist-ssr
+coverage
+
+# Lockfile
+pnpm-lock.yaml
+
+# Tool caches
+.eslintcache
+*.tsbuildinfo
+.vite
+
+# Generated
+.husky/_
+
+# Local / editor
+.trae
+.screenshots
