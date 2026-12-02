@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { shallowRef } from 'vue'
+import { computed, shallowRef, useTemplateRef, watch } from 'vue'
 import { showToast } from 'vant'
 import type { PopoverAction } from 'vant'
 import type { Article } from '@/utils/db'
@@ -15,6 +15,8 @@ const emit = defineEmits<{
   remove: [id: string]
   rename: [id: string, title: string]
   export: [id: string]
+  'batch-remove': [ids: string[]]
+  'batch-export': [ids: string[]]
 }>()
 
 const renameTarget = shallowRef<Article | null>(null)
@@ -22,6 +24,75 @@ const renameOpen = shallowRef(false)
 const renameValue = shallowRef('')
 // 全部行共享一个打开状态，保证同时只有一个操作菜单
 const openMenuId = shallowRef<string | null>(null)
+const query = shallowRef('')
+const manageMode = shallowRef(false)
+const selectedIds = shallowRef<string[]>([])
+const listRef = useTemplateRef<HTMLDivElement>('listRef')
+
+const filteredArticles = computed(() => {
+  const keyword = query.value.trim().toLocaleLowerCase()
+  if (!keyword) return props.articles
+  return props.articles.filter(
+    (article) =>
+      displayTitle(article).toLocaleLowerCase().includes(keyword) ||
+      article.content.toLocaleLowerCase().includes(keyword),
+  )
+})
+
+const allFilteredSelected = computed(
+  () =>
+    filteredArticles.value.length > 0 &&
+    filteredArticles.value.every((article) => selectedIds.value.includes(article.id)),
+)
+
+watch(
+  () => props.articles,
+  (articles) => {
+    const ids = new Set(articles.map((article) => article.id))
+    selectedIds.value = selectedIds.value.filter((id) => ids.has(id))
+  },
+)
+
+function isSelected(id: string): boolean {
+  return selectedIds.value.includes(id)
+}
+
+function toggleSelected(id: string): void {
+  selectedIds.value = isSelected(id)
+    ? selectedIds.value.filter((item) => item !== id)
+    : [...selectedIds.value, id]
+}
+
+function toggleSelectAll(): void {
+  selectedIds.value = allFilteredSelected.value
+    ? selectedIds.value.filter((id) => !filteredArticles.value.some((article) => article.id === id))
+    : [...new Set([...selectedIds.value, ...filteredArticles.value.map((article) => article.id)])]
+}
+
+function toggleManageMode(): void {
+  manageMode.value = !manageMode.value
+  if (!manageMode.value) selectedIds.value = []
+}
+
+function selectArticle(id: string): void {
+  emit('select', id)
+  listRef.value?.scrollTo({ top: 0 })
+}
+
+function handleRowClick(article: Article): void {
+  if (manageMode.value) toggleSelected(article.id)
+  else selectArticle(article.id)
+}
+
+function handleBatchExport(): void {
+  if (!selectedIds.value.length) return
+  emit('batch-export', [...selectedIds.value])
+}
+
+function handleBatchRemove(): void {
+  if (!selectedIds.value.length) return
+  emit('batch-remove', [...selectedIds.value])
+}
 
 function displayTitle(article: Article): string {
   return article.title || deriveTitle(article.content) || '未命名文章'
@@ -39,7 +110,7 @@ function rowActions(article: Article): PopoverAction[] {
 function handleAction(article: Article, action: PopoverAction): void {
   switch (action.text) {
     case '编辑':
-      emit('select', article.id)
+      selectArticle(article.id)
       break
     case '重命名':
       renameTarget.value = article
@@ -80,22 +151,65 @@ function handleBeforeClose(action: string): boolean {
 </script>
 
 <template>
-  <div class="article-list">
+  <div ref="listRef" class="article-list">
+    <div class="list-toolbar">
+      <div class="search-field">
+        <VanIcon name="search" class="search-icon" />
+        <input
+          v-model="query"
+          class="search-input"
+          type="text"
+          placeholder="搜索文章"
+          aria-label="搜索文章"
+        />
+        <button
+          v-if="query"
+          class="search-clear"
+          type="button"
+          aria-label="清空搜索"
+          @click="query = ''"
+        >
+          <VanIcon name="clear" />
+        </button>
+      </div>
+      <button
+        class="manage-button"
+        type="button"
+        :aria-pressed="manageMode"
+        @click="toggleManageMode"
+      >
+        {{ manageMode ? '完成' : '管理' }}
+      </button>
+    </div>
+
     <VanCell
-      v-for="article in articles"
+      v-for="article in filteredArticles"
       :key="article.id"
       clickable
-      :class="{ active: article.id === currentId }"
-      @click="emit('select', article.id)"
+      :class="{
+        active: article.id === currentId,
+        selected: manageMode && isSelected(article.id),
+      }"
+      @click="handleRowClick(article)"
     >
       <template #title>
-        <span class="article-title">{{ displayTitle(article) }}</span>
+        <div class="title-row">
+          <input
+            v-if="manageMode"
+            class="select-checkbox"
+            type="checkbox"
+            :checked="isSelected(article.id)"
+            :aria-label="`选择 ${displayTitle(article)}`"
+            tabindex="-1"
+          />
+          <span class="article-title">{{ displayTitle(article) }}</span>
+        </div>
       </template>
       <template #label>
         <span class="article-time">{{ formatTime(article.updatedAt) }}</span>
       </template>
       <template #right-icon>
-        <span class="more-wrap" @click.stop>
+        <span v-if="!manageMode" class="more-wrap" @click.stop>
           <VanPopover
             :show="openMenuId === article.id"
             placement="bottom-start"
@@ -126,6 +240,38 @@ function handleBeforeClose(action: string): boolean {
       </template>
     </VanCell>
 
+    <div v-if="!filteredArticles.length" class="article-empty">
+      {{ query ? '没有匹配的文章' : '暂无文章' }}
+    </div>
+
+    <div v-if="manageMode" class="batch-bar">
+      <span class="batch-count">已选 {{ selectedIds.length }}</span>
+      <button
+        class="batch-button"
+        type="button"
+        :disabled="!filteredArticles.length"
+        @click="toggleSelectAll"
+      >
+        {{ allFilteredSelected ? '取消全选' : '全选' }}
+      </button>
+      <button
+        class="batch-button"
+        type="button"
+        :disabled="!selectedIds.length"
+        @click="handleBatchExport"
+      >
+        导出
+      </button>
+      <button
+        class="batch-button is-danger"
+        type="button"
+        :disabled="!selectedIds.length"
+        @click="handleBatchRemove"
+      >
+        删除
+      </button>
+    </div>
+
     <VanDialog
       v-model:show="renameOpen"
       teleport="body"
@@ -155,10 +301,148 @@ function handleBeforeClose(action: string): boolean {
   flex: 1;
   flex-direction: column;
   min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+}
+
+.list-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 2px 6px;
+  background: var(--paper-raised);
+}
+
+.search-field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  transition: border-color 160ms ease;
+}
+
+.search-field:focus-within {
+  border-color: var(--accent);
+}
+
+.search-icon {
+  flex: 0 0 auto;
+  font-size: 13px;
+  color: var(--ink-faint);
+}
+
+.search-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  font-size: 12px;
+  color: var(--ink);
+  background: transparent;
+}
+
+.search-input::placeholder {
+  color: var(--ink-faint);
+}
+
+.search-clear,
+.manage-button,
+.batch-button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--ink-soft);
+  background: transparent;
+  cursor: pointer;
+}
+
+.search-clear {
+  width: 18px;
+  height: 18px;
+  color: var(--ink-faint);
+}
+
+.manage-button {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  background: var(--paper-raised);
+}
+
+.manage-button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.batch-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 6px 2px;
+  border-top: 1px solid var(--line);
+  background: var(--paper-raised);
+}
+
+.batch-count {
+  flex: 1;
+  font-size: 11px;
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+
+.batch-button {
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+}
+
+.batch-button:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.batch-button.is-danger:hover:not(:disabled) {
+  color: #b4402a;
+  border-color: #b4402a;
+}
+
+.batch-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.article-empty {
+  padding: 24px 8px;
+  font-size: 12px;
+  color: var(--ink-faint);
+  text-align: center;
 }
 
 .article-list :deep(.van-cell) {
   position: relative;
+  flex: 0 0 auto;
   margin-bottom: 4px;
   padding: 9px 6px 9px 14px;
   border-radius: 8px;
@@ -176,7 +460,8 @@ function handleBeforeClose(action: string): boolean {
   background: var(--paper-sunk);
 }
 
-.article-list :deep(.van-cell.active) {
+.article-list :deep(.van-cell.active),
+.article-list :deep(.van-cell.selected) {
   background: var(--accent-wash);
 }
 
@@ -195,8 +480,26 @@ function handleBeforeClose(action: string): boolean {
   min-width: 0;
 }
 
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.select-checkbox {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
 .article-title {
   display: block;
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   font-size: 13px;
   color: var(--ink);

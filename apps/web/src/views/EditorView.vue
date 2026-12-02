@@ -15,6 +15,7 @@ import EditorModeTabs from '@/components/EditorModeTabs.vue'
 import Vue3MdEditor from '@/components/Vue3MdEditor.vue'
 import WechatPreview from '@/components/WechatPreview.vue'
 import { useArticleStore } from '@/stores/article'
+import type { Article } from '@/utils/db'
 import { deriveTitle } from '@/utils/markdown'
 import { isWechatThemeName, type WechatThemeName } from '@/utils/wechat-themes'
 
@@ -265,18 +266,37 @@ async function handleImport(): Promise<void> {
   }
 }
 
+function articleTitle(article: Article): string {
+  return article.title || deriveTitle(article.content) || '未命名文章'
+}
+
+function safeFilename(title: string): string {
+  return title.replace(/[\\/:*?"<>|]/g, '_').trim() || '未命名文章'
+}
+
+function downloadMarkdown(filename: string, markdown: string): void {
+  const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown;charset=utf-8' }))
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  anchor.click()
+  URL.revokeObjectURL(url)
+}
+
 function handleExport(id?: string): void {
   const article = id ? store.articles.find((item) => item.id === id) : store.currentArticle
   if (!article) return
-  const url = URL.createObjectURL(
-    new Blob([article.content], { type: 'text/markdown;charset=utf-8' }),
-  )
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = `${article.title || deriveTitle(article.content) || '未命名文章'}.md`
-  anchor.click()
-  URL.revokeObjectURL(url)
+  downloadMarkdown(`${safeFilename(articleTitle(article))}.md`, article.content)
   showToast('已导出 Markdown 文件')
+}
+
+function handleBatchExport(ids: string[]): void {
+  const picked = store.articles.filter((article) => ids.includes(article.id))
+  if (!picked.length) return
+  for (const article of picked) {
+    downloadMarkdown(`${safeFilename(articleTitle(article))}.md`, article.content)
+  }
+  showToast(`已导出 ${picked.length} 个 Markdown 文件`)
 }
 
 async function handleDelete(id: string): Promise<void> {
@@ -290,6 +310,20 @@ async function handleDelete(id: string): Promise<void> {
   }
   await store.remove(id)
   showToast('已删除')
+}
+
+async function handleBatchRemove(ids: string[]): Promise<void> {
+  if (!ids.length) return
+  try {
+    await showConfirmDialog({
+      title: '批量删除文章',
+      message: `确定删除选中的 ${ids.length} 篇文章吗？此操作不可撤销。`,
+    })
+  } catch {
+    return
+  }
+  for (const id of ids) await store.remove(id)
+  showToast(`已删除 ${ids.length} 篇文章`)
 }
 </script>
 
@@ -341,7 +375,6 @@ async function handleDelete(id: string): Promise<void> {
       <template #left>
         <div class="nav-brand">
           <img class="nav-logo" src="/logo.png" alt="mdloom" />
-          <span class="nav-brand-name">Mdloom</span>
         </div>
       </template>
       <template #title>
@@ -416,6 +449,8 @@ async function handleDelete(id: string): Promise<void> {
           @remove="handleDelete"
           @rename="handleRename"
           @export="handleExport"
+          @batch-remove="handleBatchRemove"
+          @batch-export="handleBatchExport"
         />
       </aside>
 
@@ -474,6 +509,8 @@ async function handleDelete(id: string): Promise<void> {
             @remove="handleDelete"
             @rename="handleRename"
             @export="handleExport"
+            @batch-remove="handleBatchRemove"
+            @batch-export="handleBatchExport"
           />
         </div>
       </div>
@@ -616,12 +653,6 @@ async function handleDelete(id: string): Promise<void> {
   object-fit: contain;
 }
 
-.nav-brand-name {
-  font-family: var(--font-display);
-  font-size: 16px;
-  color: var(--ink);
-}
-
 .nav-more-button {
   width: 34px;
   height: 34px;
@@ -629,6 +660,10 @@ async function handleDelete(id: string): Promise<void> {
   border: none;
   color: var(--ink-soft);
   background: transparent;
+}
+
+.action-sheet {
+  --van-action-sheet-cancel-padding-color: var(--paper-raised);
 }
 
 .mobile-nav :deep(.van-nav-bar__title) {
@@ -769,6 +804,7 @@ async function handleDelete(id: string): Promise<void> {
   border-radius: 8px;
   font-size: 13px;
   letter-spacing: 0.04em;
+  padding: 0;
 }
 
 .actions-row .new-article-button {
@@ -798,13 +834,6 @@ async function handleDelete(id: string): Promise<void> {
 
 .sidebar.is-collapsed .new-article-text {
   display: none;
-}
-
-.sidebar :deep(.article-list) {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding-right: 2px;
 }
 
 .sidebar :deep(.article-list)::-webkit-scrollbar {
@@ -870,9 +899,10 @@ async function handleDelete(id: string): Promise<void> {
 }
 
 .drawer-list {
+  display: flex;
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 .mobile-nav,

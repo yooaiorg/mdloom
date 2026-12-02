@@ -6,6 +6,7 @@ export interface Article {
   content: string
   createdAt: number
   updatedAt: number
+  sortAt?: number
 }
 
 const DB_NAME = 'mdloom'
@@ -44,13 +45,14 @@ export function createArticle(content = ''): Article {
     content,
     createdAt: now,
     updatedAt: now,
+    sortAt: now,
   }
 }
 
 export async function loadArticles(): Promise<Article[]> {
   const db = await getDb()
   const articles = (await db.getAll(STORE_NAME)) as Article[]
-  return articles.sort((a, b) => b.updatedAt - a.updatedAt)
+  return articles.sort((a, b) => (b.sortAt ?? b.updatedAt) - (a.sortAt ?? a.updatedAt))
 }
 
 export async function saveArticle(article: Article): Promise<void> {

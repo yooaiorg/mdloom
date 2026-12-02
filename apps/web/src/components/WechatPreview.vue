@@ -105,6 +105,7 @@ onBeforeUnmount(() => {
 .preview-head {
   display: flex;
   flex: 0 0 auto;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -115,10 +116,12 @@ onBeforeUnmount(() => {
 }
 
 .preview-title {
+  flex: 0 0 auto;
   font-family: var(--font-display);
   font-size: 13px;
   letter-spacing: 0.08em;
   color: var(--ink);
+  white-space: nowrap;
 }
 
 .sync-toggle {
@@ -141,7 +144,11 @@ onBeforeUnmount(() => {
 
 .preview-controls {
   display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
   gap: 12px;
 }
 
@@ -235,16 +242,23 @@ onBeforeUnmount(() => {
   margin: 0 auto;
   padding: 8px 20px 32px;
   border-radius: 6px;
+  min-height: 100%;
+}
+
+@media (max-width: 1180px) {
+  .preview-head {
+    padding: 6px 14px;
+  }
+
+  .preview-title {
+    display: none;
+  }
 }
 
 @media (max-width: 767px) {
   .preview-head {
     flex-wrap: wrap;
     padding: 6px 10px;
-  }
-
-  .preview-title {
-    display: none;
   }
 
   .sync-toggle {

@@ -139,6 +139,15 @@ watch(() => props.mode, syncPreview)
   caret-color: var(--accent) !important;
 }
 
+/* Vant 的全局 reset 会把 ul/ol 的 list-style 置为 none，默认模式预览需要恢复列表标记 */
+.vue3-md-editor :deep(.md-editor-preview ul) {
+  list-style-type: disc;
+}
+
+.vue3-md-editor :deep(.md-editor-preview ol) {
+  list-style-type: decimal;
+}
+
 /*
  * 公众号模式：沿用当前主题配色，只调整字号与行高贴近公众号正文。
  * 这里的 !important 仅用于覆盖 CodeMirror 注入的编辑器配色，不作用于文章内容。
