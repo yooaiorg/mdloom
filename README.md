@@ -60,14 +60,29 @@ pnpm format       # Prettier 格式化
 
 ### 前端（apps/web）
 
-构建产物为纯静态文件，任意静态托管均可：
+构建产物为纯静态文件：
 
 ```sh
-pnpm --filter @mdloom/web build   # 输出到 apps/web/dist
+pnpm build   # 输出到 apps/web/dist
 ```
 
-- 静态托管：Vercel / Netlify / Cloudflare Pages，构建命令 `pnpm --filter @mdloom/web build`，输出目录 `apps/web/dist`
-- 自有服务器：Nginx 托管 `dist` 目录，需配置 history 路由回退（`try_files $uri $uri/ /index.html`）
+#### 方式 1：静态托管
+
+适用于 Vercel / Netlify / 自有 Nginx 等：
+
+- 构建命令：`pnpm build`
+- 输出目录：`apps/web/dist`
+- 自有服务器 Nginx 需配置 history 路由回退：`try_files $uri $uri/ /index.html`
+
+#### 方式 2：Cloudflare Pages
+
+连接 Git 仓库后，构建配置填写：
+
+- 框架预设：Vue
+- 构建命令：`pnpm build`
+- 构建输出目录：`apps/web/dist`
+- 根路径：`/`（留空）
+- 环境变量：`NODE_VERSION=22.18.0`
 
 ### 后端（apps/server，暂未实现）
 

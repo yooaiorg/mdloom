@@ -316,12 +316,20 @@ export function buildStyles(theme: WechatTheme): WechatStyles {
   styles.ol += 'text-align:left;text-indent:0;list-style-position:outside;'
   styles.li += 'text-align:left;text-indent:0;'
   styles.liP += 'text-align:left;text-indent:0;'
-  styles.bqP += 'text-indent:0;'
+
+  // 公众号编辑器会给块级元素默认补 text-align:justify 与 text-indent:2em。
+  // 含英文的段落、引用文字会被拉伸，代码块空格会被拉开导致缩进错乱，必须显式左对齐。
+  styles.p += 'text-align:left;text-indent:0;'
+  styles.blockquote += 'text-align:left;text-indent:0;'
+  styles.bqP += 'text-align:left;text-indent:0;'
+  styles.pre += 'text-align:left;text-indent:0;'
+  styles.preBody += 'text-align:left;text-indent:0;'
+  styles.preCode += 'text-align:left;text-indent:0;'
 
   // 嵌套引用降阶：剥掉外层引用的背景和边框，只留左边线，避免“泡中泡”。
   const borderColor =
     styles.blockquote.match(/border-left:\s*\d+px\s+\w+\s+([^;]+);/)?.[1]?.trim() || theme.primary
-  styles.blockquoteNested = `margin:0.8em 0 0.4em;padding:0.15em 0 0.15em 0.9em;background-color:transparent;border:none;border-left:3px solid ${borderColor};border-radius:0;color:inherit;box-sizing:border-box;max-width:100%;`
+  styles.blockquoteNested = `margin:0.8em 0 0.4em;padding:0.15em 0 0.15em 0.9em;background-color:transparent;border:none;border-left:3px solid ${borderColor};border-radius:0;color:inherit;box-sizing:border-box;max-width:100%;text-align:left;text-indent:0;`
 
   return styles
 }
