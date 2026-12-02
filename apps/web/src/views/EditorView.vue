@@ -279,7 +279,7 @@ async function handleDelete(id: string): Promise<void> {
       </main>
     </div>
 
-    <VanPopup v-model:show="articleListOpen" position="left" class="article-popup" :overlay="false">
+    <VanPopup v-model:show="articleListOpen" position="left" class="article-popup">
       <div class="drawer">
         <div class="drawer-head">
           <div class="drawer-head-left">
@@ -659,7 +659,7 @@ async function handleDelete(id: string): Promise<void> {
 }
 
 .article-popup {
-  width: min(84vw, 340px);
+  width: 66.67vw;
   height: 100dvh;
   max-height: 100dvh;
   background: var(--paper-raised);

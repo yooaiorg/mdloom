@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { shallowRef } from 'vue'
 import { MdEditor, config } from 'md-editor-v3'
 import hljs from 'highlight.js/lib/common'
 import 'highlight.js/styles/github.css'
@@ -25,29 +26,44 @@ withDefaults(
 )
 
 const emit = defineEmits<{ save: [] }>()
+
+const toolbarExpanded = shallowRef(false)
 </script>
 
 <template>
-  <MdEditor
-    v-model="model"
-    class="vue3-md-editor"
-    :theme="theme"
-    preview-theme="github"
-    :placeholder="placeholder"
-    :toolbars-exclude="['github']"
-    @save="emit('save')"
-  />
+  <div class="vue3-md-editor" :class="{ 'is-toolbar-expanded': toolbarExpanded }">
+    <MdEditor
+      v-model="model"
+      :theme="theme"
+      preview-theme="github"
+      :placeholder="placeholder"
+      :toolbars-exclude="['github']"
+      @save="emit('save')"
+    />
+    <button
+      class="toolbar-toggle"
+      type="button"
+      :title="toolbarExpanded ? '收起工具栏' : '展开工具栏'"
+      :aria-label="toolbarExpanded ? '收起工具栏' : '展开工具栏'"
+      @click="toolbarExpanded = !toolbarExpanded"
+    >
+      <VanIcon :name="toolbarExpanded ? 'arrow-up' : 'arrow-down'" />
+    </button>
+  </div>
 </template>
 
 <style scoped>
-.vue3-md-editor,
-.vue3-md-editor:deep(.md-editor) {
-  height: 100%;
+.vue3-md-editor {
+  position: relative;
 }
 
 .vue3-md-editor,
-.vue3-md-editor:deep(.md-editor),
-.vue3-md-editor:deep(.md-editor[data-theme='dark']) {
+.vue3-md-editor :deep(.md-editor) {
+  height: 100%;
+}
+
+.vue3-md-editor :deep(.md-editor),
+.vue3-md-editor :deep(.md-editor[data-theme='dark']) {
   --md-color: var(--ink) !important;
   --md-hover-color: var(--ink) !important;
   --md-bk-color: var(--paper-raised) !important;
@@ -63,19 +79,73 @@ const emit = defineEmits<{ save: [] }>()
 }
 
 /* CodeMirror 通过 JS 注入主题，直接覆盖其写死的背景与文字色 */
-.vue3-md-editor:deep(.cm-editor),
-.vue3-md-editor:deep(.cm-gutters),
-.vue3-md-editor:deep(.cm-tooltip) {
+.vue3-md-editor :deep(.cm-editor),
+.vue3-md-editor :deep(.cm-gutters),
+.vue3-md-editor :deep(.cm-tooltip) {
   background-color: var(--paper-raised) !important;
   color: var(--ink) !important;
 }
 
-.vue3-md-editor:deep(.cm-activeLine),
-.vue3-md-editor:deep(.cm-activeLineGutter) {
+.vue3-md-editor :deep(.cm-activeLine),
+.vue3-md-editor :deep(.cm-activeLineGutter) {
   background-color: var(--paper-sunk) !important;
 }
 
-.vue3-md-editor:deep(.cm-content) {
+.vue3-md-editor :deep(.cm-content) {
   caret-color: var(--accent) !important;
+}
+
+/* 展开/收起按钮：与工具栏外层同级，仅移动端显示 */
+.toolbar-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 5;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 33px;
+  padding: 0;
+  border: none;
+  border-inline-start: 1px solid var(--line);
+  border-radius: 0;
+  font-size: 14px;
+  color: var(--ink-soft);
+  background: var(--paper-raised);
+  cursor: pointer;
+}
+
+.vue3-md-editor :deep(.md-editor-toolbar-wrapper) {
+  box-sizing: border-box;
+  min-height: 34px;
+}
+
+/* 移动端：按钮显示，展开时工具栏换行占多行，收起时保持单行横向滚动 */
+@media (max-width: 767px) {
+  .toolbar-toggle {
+    display: inline-flex;
+  }
+
+  .vue3-md-editor.is-toolbar-expanded :deep(.md-editor-toolbar-wrapper) {
+    overflow-x: hidden;
+    padding-inline-end: 34px;
+  }
+
+  .vue3-md-editor.is-toolbar-expanded :deep(.md-editor-toolbar) {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  /* 分组 div 不参与布局，全部工具进入同一条换行流，避免右侧分组整体独占一行 */
+  .vue3-md-editor.is-toolbar-expanded :deep(.md-editor-toolbar-left),
+  .vue3-md-editor.is-toolbar-expanded :deep(.md-editor-toolbar-right) {
+    display: contents;
+  }
+
+  /* 换行后行尾悬挂的分隔线视觉突兀，展开态隐藏 */
+  .vue3-md-editor.is-toolbar-expanded :deep(.md-editor-divider) {
+    display: none;
+  }
 }
 </style>
