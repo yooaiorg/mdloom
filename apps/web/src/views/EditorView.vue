@@ -1,14 +1,28 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { showConfirmDialog, showToast } from 'vant'
 import type { PopoverAction } from 'vant'
 import ArticleList from '@/components/ArticleList.vue'
+import EditorModeTabs from '@/components/EditorModeTabs.vue'
 import Vue3MdEditor from '@/components/Vue3MdEditor.vue'
+import WechatPreview from '@/components/WechatPreview.vue'
 import { useArticleStore } from '@/stores/article'
 import { deriveTitle } from '@/utils/markdown'
+import { isWechatThemeName, type WechatThemeName } from '@/utils/wechat-themes'
 
 const SIDEBAR_KEY = 'mdloom:sidebar-collapsed'
 const THEME_KEY = 'mdloom:theme'
+const MODE_KEY = 'mdloom:editor-mode'
+const SCROLL_SYNC_KEY = 'mdloom:sync-scroll'
+const WECHAT_THEME_KEY = 'mdloom:wechat-theme'
 
 const THEME_OPTIONS = [
   { value: 'paper', label: '护眼米' },
@@ -17,6 +31,7 @@ const THEME_OPTIONS = [
 ] as const
 
 type ThemeName = (typeof THEME_OPTIONS)[number]['value']
+type EditorMode = 'default' | 'wechat'
 
 const store = useArticleStore()
 const storedTheme = localStorage.getItem(THEME_KEY)
@@ -26,7 +41,17 @@ const theme = shallowRef<ThemeName>(
 const articleListOpen = shallowRef(false)
 const actionSheetOpen = shallowRef(false)
 const sidebarCollapsed = shallowRef(localStorage.getItem(SIDEBAR_KEY) === '1')
+const editorMode = shallowRef<EditorMode>(
+  localStorage.getItem(MODE_KEY) === 'wechat' ? 'wechat' : 'default',
+)
+const syncScroll = shallowRef(localStorage.getItem(SCROLL_SYNC_KEY) !== '0')
+const storedWechatTheme = localStorage.getItem(WECHAT_THEME_KEY)
+const wechatTheme = shallowRef<WechatThemeName>(
+  isWechatThemeName(storedWechatTheme) ? storedWechatTheme : 'default',
+)
 const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
+const editorRef = useTemplateRef<InstanceType<typeof Vue3MdEditor>>('editorRef')
+const previewRef = useTemplateRef<InstanceType<typeof WechatPreview>>('previewRef')
 
 const editorContent = computed({
   get: () => store.content,
@@ -38,6 +63,7 @@ const editorTheme = computed(() => (theme.value === 'dark' ? 'dark' : 'light'))
 const themeLabel = computed(
   () => THEME_OPTIONS.find((item) => item.value === theme.value)?.label ?? '',
 )
+const modeLabel = computed(() => (editorMode.value === 'wechat' ? '公众号' : '默认'))
 
 const themeActions = computed(() =>
   THEME_OPTIONS.map((item) => ({
@@ -52,6 +78,11 @@ const mobileActions = computed(() => [
     name: `主题：${themeLabel.value}（点击切换）`,
     icon: 'bulb-o',
     callback: cycleTheme,
+  },
+  {
+    name: `编辑模式：${modeLabel.value}（点击切换）`,
+    icon: 'edit',
+    callback: cycleEditorMode,
   },
 ])
 
@@ -68,6 +99,18 @@ watch(sidebarCollapsed, (value) => {
   localStorage.setItem(SIDEBAR_KEY, value ? '1' : '0')
 })
 
+watch(editorMode, (value) => {
+  localStorage.setItem(MODE_KEY, value)
+})
+
+watch(syncScroll, (value) => {
+  localStorage.setItem(SCROLL_SYNC_KEY, value ? '1' : '0')
+})
+
+watch(wechatTheme, (value) => {
+  localStorage.setItem(WECHAT_THEME_KEY, value)
+})
+
 function handleThemeSelect(action: PopoverAction): void {
   const found = THEME_OPTIONS.find((item) => item.label === action.text)
   if (found) theme.value = found.value
@@ -78,6 +121,101 @@ function cycleTheme(): void {
   theme.value = THEME_OPTIONS[(index + 1) % THEME_OPTIONS.length]!.value
 }
 
+function cycleEditorMode(): void {
+  editorMode.value = editorMode.value === 'default' ? 'wechat' : 'default'
+}
+
+let editorScroller: HTMLElement | null = null
+let previewScroller: HTMLElement | null = null
+let syncFrame = 0
+let syncUnlockFrame = 0
+let syncSource: HTMLElement | null = null
+let syncTarget: HTMLElement | null = null
+let echoTarget: HTMLElement | null = null
+
+function scrollRatio(element: HTMLElement): number {
+  const max = element.scrollHeight - element.clientHeight
+  return max > 0 ? element.scrollTop / max : 0
+}
+
+function applyScrollRatio(element: HTMLElement, ratio: number): void {
+  const max = element.scrollHeight - element.clientHeight
+  const next = Math.round(Math.max(0, Math.min(1, ratio)) * max)
+  if (Math.abs(element.scrollTop - next) < 1) return
+  element.scrollTop = next
+}
+
+function cancelScrollSync(): void {
+  if (syncFrame) cancelAnimationFrame(syncFrame)
+  if (syncUnlockFrame) cancelAnimationFrame(syncUnlockFrame)
+  syncFrame = 0
+  syncUnlockFrame = 0
+  syncSource = null
+  syncTarget = null
+  echoTarget = null
+}
+
+function scheduleScrollSync(source: HTMLElement, target: HTMLElement): void {
+  syncSource = source
+  syncTarget = target
+  if (syncFrame) return
+
+  syncFrame = requestAnimationFrame(() => {
+    syncFrame = 0
+    const from = syncSource
+    const to = syncTarget
+    syncSource = null
+    syncTarget = null
+    if (!syncScroll.value || !from || !to) return
+
+    applyScrollRatio(to, scrollRatio(from))
+
+    // 程序化设置 scrollTop 也会触发目标 scroll 事件，只屏蔽这一帧的回显，
+    // 避免像固定时长锁那样让连续滚动停止同步。
+    echoTarget = to
+    if (syncUnlockFrame) cancelAnimationFrame(syncUnlockFrame)
+    syncUnlockFrame = requestAnimationFrame(() => {
+      syncUnlockFrame = 0
+      echoTarget = null
+    })
+  })
+}
+
+function handleEditorScroll(): void {
+  if (echoTarget === editorScroller) return
+  if (!syncScroll.value || !editorScroller || !previewScroller) return
+  scheduleScrollSync(editorScroller, previewScroller)
+}
+
+function handlePreviewScroll(): void {
+  if (echoTarget === previewScroller) return
+  if (!syncScroll.value || !editorScroller || !previewScroller) return
+  scheduleScrollSync(previewScroller, editorScroller)
+}
+
+async function bindScrollers(): Promise<void> {
+  await nextTick()
+  cancelScrollSync()
+  editorScroller?.removeEventListener('scroll', handleEditorScroll)
+  previewScroller?.removeEventListener('scroll', handlePreviewScroll)
+  editorScroller = editorMode.value === 'wechat' ? (editorRef.value?.getScroller() ?? null) : null
+  previewScroller = previewRef.value?.getScroller() ?? null
+  editorScroller?.addEventListener('scroll', handleEditorScroll, { passive: true })
+  previewScroller?.addEventListener('scroll', handlePreviewScroll, { passive: true })
+}
+
+function handlePreviewJump(line: number): void {
+  editorRef.value?.scrollToLine(line)
+}
+
+watch(
+  [() => store.ready, editorMode],
+  () => {
+    void bindScrollers()
+  },
+  { immediate: true },
+)
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
@@ -87,6 +225,9 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  editorScroller?.removeEventListener('scroll', handleEditorScroll)
+  previewScroller?.removeEventListener('scroll', handlePreviewScroll)
+  cancelScrollSync()
   void store.flush()
   delete document.documentElement.dataset.theme
 })
@@ -165,6 +306,7 @@ async function handleDelete(id: string): Promise<void> {
         {{ store.saving ? '保存中' : '已保存' }}
       </span>
       <span class="divider" />
+      <EditorModeTabs v-model="editorMode" />
       <VanPopover
         placement="bottom-end"
         teleport="body"
@@ -201,6 +343,9 @@ async function handleDelete(id: string): Promise<void> {
           <img class="nav-logo" src="/logo.png" alt="mdloom" />
           <span class="nav-brand-name">Mdloom</span>
         </div>
+      </template>
+      <template #title>
+        <EditorModeTabs v-model="editorMode" />
       </template>
       <template #right>
         <VanButton class="nav-more-button" size="mini" @click="actionSheetOpen = true">
@@ -274,8 +419,24 @@ async function handleDelete(id: string): Promise<void> {
         />
       </aside>
 
-      <main class="editor-pane enter-b">
-        <Vue3MdEditor v-model="editorContent" :theme="editorTheme" @save="handleSave" />
+      <main class="editor-pane enter-b" :class="{ 'is-wechat-mode': editorMode === 'wechat' }">
+        <div class="editor-column">
+          <Vue3MdEditor
+            ref="editorRef"
+            v-model="editorContent"
+            :theme="editorTheme"
+            :mode="editorMode"
+            @save="handleSave"
+          />
+        </div>
+        <WechatPreview
+          v-if="editorMode === 'wechat'"
+          ref="previewRef"
+          v-model:sync-scroll="syncScroll"
+          v-model:theme="wechatTheme"
+          :content="store.content"
+          @jump="handlePreviewJump"
+        />
       </main>
     </div>
 
@@ -470,6 +631,10 @@ async function handleDelete(id: string): Promise<void> {
   background: transparent;
 }
 
+.mobile-nav :deep(.van-nav-bar__title) {
+  max-width: none;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -652,10 +817,22 @@ async function handleDelete(id: string): Promise<void> {
 }
 
 .editor-pane {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
   padding: 14px;
   background: var(--paper-raised);
+}
+
+.editor-pane.is-wechat-mode {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+  gap: 14px;
+}
+
+.editor-column {
+  min-width: 0;
+  min-height: 0;
 }
 
 .article-popup {
@@ -755,6 +932,12 @@ async function handleDelete(id: string): Promise<void> {
 
   .editor-pane {
     padding: 6px;
+  }
+
+  .editor-pane.is-wechat-mode {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px;
   }
 }
 </style>

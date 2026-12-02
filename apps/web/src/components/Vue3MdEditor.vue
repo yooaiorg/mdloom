@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { shallowRef } from 'vue'
-import { MdEditor, config } from 'md-editor-v3'
+import { computed, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
+import { MdEditor, config, type ExposeParam, type ToolbarNames } from 'md-editor-v3'
 import hljs from 'highlight.js/lib/common'
 import 'highlight.js/styles/github.css'
 import 'md-editor-v3/lib/style.css'
@@ -14,30 +14,74 @@ config({
 
 const model = defineModel<string>({ default: '' })
 
-withDefaults(
+type EditorMode = 'default' | 'wechat'
+
+const props = withDefaults(
   defineProps<{
     theme?: 'light' | 'dark'
     placeholder?: string
+    mode?: EditorMode
   }>(),
   {
     theme: 'light',
     placeholder: '在这里开始写作…',
+    mode: 'default',
   },
 )
 
 const emit = defineEmits<{ save: [] }>()
 
 const toolbarExpanded = shallowRef(false)
+const editorRef = shallowRef<ExposeParam | null>(null)
+const wrapperRef = useTemplateRef<HTMLDivElement>('wrapperRef')
+
+const toolbarsExclude = computed<ToolbarNames[]>(() =>
+  props.mode === 'wechat' ? ['github', 'preview', 'previewOnly', 'htmlPreview'] : ['github'],
+)
+
+function syncPreview(): void {
+  editorRef.value?.togglePreview(props.mode === 'default')
+}
+
+function getScroller(): HTMLElement | null {
+  return wrapperRef.value?.querySelector<HTMLElement>('.cm-scroller') ?? null
+}
+
+function scrollToRatio(ratio: number): void {
+  const scroller = getScroller()
+  if (!scroller) return
+  const max = scroller.scrollHeight - scroller.clientHeight
+  scroller.scrollTop = Math.max(0, Math.min(1, ratio)) * max
+}
+
+function scrollToLine(line: number): void {
+  const view = editorRef.value?.getEditorView()
+  if (!view) return
+  const target = Math.min(Math.max(1, Math.round(line)), view.state.doc.lines)
+  const pos = view.state.doc.line(target).from
+  view.dispatch({ selection: { anchor: pos }, scrollIntoView: true })
+}
+
+defineExpose({ getScroller, scrollToRatio, scrollToLine })
+
+onMounted(syncPreview)
+watch(() => props.mode, syncPreview)
 </script>
 
 <template>
-  <div class="vue3-md-editor" :class="{ 'is-toolbar-expanded': toolbarExpanded }">
+  <div
+    ref="wrapperRef"
+    class="vue3-md-editor"
+    :class="{ 'is-toolbar-expanded': toolbarExpanded, 'is-wechat': mode === 'wechat' }"
+  >
     <MdEditor
+      ref="editorRef"
       v-model="model"
       :theme="theme"
+      :preview="mode === 'default'"
       preview-theme="github"
       :placeholder="placeholder"
-      :toolbars-exclude="['github']"
+      :toolbars-exclude="toolbarsExclude"
       @save="emit('save')"
     />
     <button
@@ -93,6 +137,33 @@ const toolbarExpanded = shallowRef(false)
 
 .vue3-md-editor :deep(.cm-content) {
   caret-color: var(--accent) !important;
+}
+
+/*
+ * 公众号模式：沿用当前主题配色，只调整字号与行高贴近公众号正文。
+ * 这里的 !important 仅用于覆盖 CodeMirror 注入的编辑器配色，不作用于文章内容。
+ */
+.vue3-md-editor.is-wechat :deep(.md-editor .cm-editor) {
+  color: var(--ink) !important;
+  background-color: var(--paper-raised) !important;
+  font-size: 16px;
+}
+
+.vue3-md-editor.is-wechat :deep(.md-editor .cm-gutters) {
+  color: var(--ink-faint) !important;
+  background-color: var(--paper-raised) !important;
+  border-right: 1px solid var(--line);
+}
+
+.vue3-md-editor.is-wechat :deep(.md-editor .cm-content) {
+  padding: 16px 20px;
+  line-height: 1.75;
+  caret-color: var(--accent) !important;
+}
+
+.vue3-md-editor.is-wechat :deep(.md-editor .cm-activeLine),
+.vue3-md-editor.is-wechat :deep(.md-editor .cm-activeLineGutter) {
+  background-color: var(--paper-sunk) !important;
 }
 
 /* 展开/收起按钮：与工具栏外层同级，仅移动端显示 */

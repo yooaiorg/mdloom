@@ -12,6 +12,7 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     ArticleList: typeof import('./components/ArticleList.vue')['default']
+    EditorModeTabs: typeof import('./components/EditorModeTabs.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     VanActionSheet: typeof import('vant/es')['ActionSheet']
@@ -25,8 +26,7 @@ declare module 'vue' {
     VanNavBar: typeof import('vant/es')['NavBar']
     VanPopover: typeof import('vant/es')['Popover']
     VanPopup: typeof import('vant/es')['Popup']
-    VanTabbar: typeof import('vant/es')['Tabbar']
-    VanTabbarItem: typeof import('vant/es')['TabbarItem']
     Vue3MdEditor: typeof import('./components/Vue3MdEditor.vue')['default']
+    WechatPreview: typeof import('./components/WechatPreview.vue')['default']
   }
 }
